@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 
 import argparse
-import sys
 import subprocess
+import sys
 from pathlib import Path
+
 import pandas as pd
 from Bio import SeqIO
 
@@ -225,20 +226,17 @@ def parse_all_hits(
 def parse_prodigal_coords(faa_file: Path) -> pd.DataFrame:
     rows = []
     for rec in SeqIO.parse(faa_file, "fasta"):
-        try:
-            parts = rec.description.split("#")
-            left = parts[0].strip()
-            start = int(parts[1].strip())
-            end = int(parts[2].strip())
-            contig = left.split("_")[0].lstrip(">")
-            rows.append({
-                "qseqid": rec.id,
-                "contig": contig,
-                "start": min(start, end),
-                "end": max(start, end),
-            })
-        except Exception:
-            continue
+        parts = rec.description.split("#")
+        left = parts[0].strip()
+        start = int(parts[1].strip())
+        end = int(parts[2].strip())
+        contig = left.split("_")[0].lstrip(">")
+        rows.append({
+            "qseqid": rec.id,
+            "contig": contig,
+            "start": min(start, end),
+            "end": max(start, end),
+        })
     return pd.DataFrame(rows)
 
 
@@ -269,10 +267,10 @@ def evaluate_clusters(
     min_cluster_span: int
 ) -> pd.DataFrame:
 
-    set_flank = set(x.lower() for x in flanks)
-    set_block = set(x.lower() for x in blockers)
-    set_reg = set(x.lower() for x in regulators)
-    set_tox = set(x.lower() for x in toxins)
+    set_flank = {x.lower() for x in flanks}
+    set_block = {x.lower() for x in blockers}
+    set_reg = {x.lower() for x in regulators}
+    set_tox = {x.lower() for x in toxins}
 
     rows = []
     for cluster_id, g in df.groupby("cluster"):
@@ -319,13 +317,14 @@ def evaluate_clusters(
 
 def main():
     args = parse_args()
+    args.outdir.mkdir(exist_ok=True, parents=True)
 
-    genes, proteins = run_prodigal(args.query, args.outdir)
+    _genes, proteins = run_prodigal(args.query, args.outdir)
     blast_tsv = run_blast(proteins, args.blast_db, args.outdir, args.evalue, args.threads)
 
     id_to_function, id_to_label = parse_functional_mapping(args.database_fasta)
     
-    hits_df, found_functions = parse_all_hits(
+    hits_df, _found_functions = parse_all_hits(
         blast_tsv, 
         id_to_function, 
         id_to_label, 
@@ -350,7 +349,7 @@ def main():
     )
 
     df.to_csv(args.outdir / f"{args.id}_clusters.tsv", sep="\t", index=None)
-    clusters_eval.to_csv(args.outdir / f"{args.id}_cluster_evalutation.tsv", sep="\t", index=None)
+    clusters_eval.to_csv(args.outdir / f"{args.id}_cluster_evaluation.tsv", sep="\t", index=None)
 
 
 if __name__ == "__main__":
